@@ -120,6 +120,11 @@ export interface AIProvider {
   id: string;
   name: string;
   generate: (prompt: string, context: AIEditorContext) => Promise<any>;
+  generateAnimation?: (
+    frames: number,
+    prompt: string,
+    context: AIEditorContext,
+  ) => Promise<any>;
   edit: (
     asset: Uint8ClampedArray,
     instruction: string,

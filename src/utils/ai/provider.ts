@@ -4,7 +4,11 @@ import type { AIProvider, AIEditorContext } from "../../types";
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // Generate a simple checkerboard pattern to simulate an AI generated/edited image
-const generatePattern = (width: number, height: number): Uint8ClampedArray => {
+const generatePattern = (
+  width: number,
+  height: number,
+  offset = 0,
+): Uint8ClampedArray => {
   const data = new Uint8ClampedArray(width * height * 4);
   const cellSize = 8;
 
@@ -13,7 +17,8 @@ const generatePattern = (width: number, height: number): Uint8ClampedArray => {
       const idx = (y * width + x) * 4;
 
       const isChecker =
-        Math.floor(x / cellSize) % 2 === Math.floor(y / cellSize) % 2;
+        Math.floor((x + offset * cellSize) / cellSize) % 2 ===
+        Math.floor(y / cellSize) % 2;
 
       // Purple checkerboard pattern for visibility
       data[idx] = isChecker ? 128 : 200; // R
@@ -54,6 +59,37 @@ export const MockAIProvider: AIProvider = {
       success: true,
       data: basePattern,
       message: `Generated pattern for prompt: "${prompt}"`,
+    };
+  },
+
+  generateAnimation: async (
+    frames: number,
+    prompt: string,
+    context: AIEditorContext,
+  ) => {
+    await delay(1500);
+
+    const width = context.canvas.width;
+    const height = context.canvas.height;
+
+    const frameData: Uint8ClampedArray[] = [];
+    for (let i = 0; i < frames; i++) {
+      const data = generatePattern(width, height, i);
+      if (context.selection) {
+        const mask = context.selection.mask;
+        for (let p = 0; p < mask.length; p++) {
+          if (mask[p] === 0) {
+            data[p * 4 + 3] = 0;
+          }
+        }
+      }
+      frameData.push(data);
+    }
+
+    return {
+      success: true,
+      frames: frameData,
+      message: `Generated ${frames} animation frames for prompt: "${prompt}"`,
     };
   },
 
