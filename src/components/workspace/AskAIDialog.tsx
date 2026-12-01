@@ -5,6 +5,8 @@ import {
   serializeEditorContext,
   resolveAIOperation,
   normalizePixelArt,
+  generateAnimationFrames,
+  insertAIAnimation,
 } from "../../utils/ai";
 import { Check, X as XIcon } from "lucide-react";
 import {
@@ -47,6 +49,8 @@ export const AskAIDialog: React.FC = () => {
     type: string;
     prompt: string;
   } | null>(null);
+  const [generateAnimation, setGenerateAnimation] = useState(false);
+  const [frameCount, setFrameCount] = useState(4);
 
   if (!store.isAskAIDialogOpen) return null;
 
@@ -67,13 +71,18 @@ export const AskAIDialog: React.FC = () => {
       layerId: currentState.activeLayerId,
     };
 
-    // 2. Resolve AI Operation type
-    const operation =
+    // 2. Resolve AI Operation type (animation always generates a sequence)
+    const resolvedOperation =
       mode === "auto"
         ? resolveAIOperation(prompt, context)
         : mode === "generate"
           ? { type: "generate" as const, prompt }
           : { type: mode, instruction: prompt };
+    const isAnimationRequest =
+      generateAnimation && (mode === "auto" || mode === "generate");
+    const operation = isAnimationRequest
+      ? { type: "generate" as const, prompt }
+      : resolvedOperation;
 
     const historyItem = {
       type: operation.type as "generate" | "edit" | "analyze",
@@ -87,6 +96,47 @@ export const AskAIDialog: React.FC = () => {
     try {
       let result;
       const activeProvider = getActiveProvider();
+
+      if (isAnimationRequest && operation.type === "generate") {
+        const animationResult = await generateAnimationFrames(
+          frameCount,
+          prompt,
+          context,
+        );
+
+        if (!sourceIsCurrent())
+          throw new Error(
+            "The document changed while the request was running. Please try again.",
+          );
+        if (!animationResult.success)
+          throw new Error(
+            animationResult.error || "Animation generation failed",
+          );
+
+        const { width, height } = context.canvas;
+        const normalizedFrames = animationResult.frames.map((frame) =>
+          normalizePixelArt(
+            frame,
+            { width, height },
+            { width, height },
+            context.palette,
+          ),
+        );
+
+        const recentItem = useAppStore
+          .getState()
+          .aiHistory.find((i) => i.prompt === prompt && i.status === "pending");
+        if (recentItem) {
+          store.updateAIHistoryItem(recentItem.id, {
+            status: "success",
+            result: animationResult.message,
+          });
+        }
+
+        insertAIAnimation(normalizedFrames);
+        setPrompt("");
+        return;
+      }
 
       // 3. Call the appropriate provider method
       if (operation.type === "generate") {
@@ -413,6 +463,53 @@ export const AskAIDialog: React.FC = () => {
                 Provider: {store.aiSettings.providerId} · Model:{" "}
                 {store.aiSettings.model}
               </p>
+
+              {(mode === "auto" || mode === "generate") && (
+                <div className="space-y-3 rounded border border-white/10 bg-[#1e1e1e] p-3">
+                  <label className="flex items-center gap-2 text-sm text-gray-300">
+                    <input
+                      type="checkbox"
+                      checked={generateAnimation}
+                      onChange={(event) =>
+                        setGenerateAnimation(event.target.checked)
+                      }
+                      disabled={isProcessing}
+                      className="accent-purple-500"
+                    />
+                    Generate animation into timeline
+                  </label>
+                  {generateAnimation && (
+                    <label className="flex items-center justify-between text-sm text-gray-300">
+                      Frames
+                      <input
+                        type="number"
+                        min={2}
+                        max={30}
+                        step={1}
+                        value={frameCount}
+                        onChange={(event) =>
+                          setFrameCount(
+                            Math.max(
+                              2,
+                              Math.min(
+                                30,
+                                Math.floor(Number(event.target.value) || 2),
+                              ),
+                            ),
+                          )
+                        }
+                        disabled={isProcessing}
+                        className="w-20 rounded border border-white/10 bg-[#111] px-2 py-1 text-sm text-gray-200 focus:outline-none focus:ring-1 focus:ring-purple-500 disabled:opacity-50"
+                      />
+                    </label>
+                  )}
+                  <p className="text-xs text-gray-500">
+                    Frames are inserted after the active frame and reuse your
+                    current layers.
+                  </p>
+                </div>
+              )}
+
               {requestError && (
                 <p role="alert" className="text-sm text-red-300">
                   {requestError}
@@ -439,7 +536,12 @@ export const AskAIDialog: React.FC = () => {
                   ) : (
                     <Send size={16} />
                   )}
-                  {isProcessing ? "Processing..." : "Generate"}
+                  {isProcessing
+                    ? "Processing..."
+                    : generateAnimation &&
+                        (mode === "auto" || mode === "generate")
+                      ? "Generate Animation"
+                      : "Generate"}
                 </button>
               </div>
             </div>

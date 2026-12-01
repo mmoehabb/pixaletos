@@ -79,6 +79,44 @@ export interface AppState
   setIsTimelineVisible: (isVisible: boolean) => void;
 }
 
+const AI_SETTINGS_STORAGE_KEY = "pixaletos-ai-settings-v1";
+const defaultAISettings: AISettings = {
+  providerId: "mock",
+  apiKey: "",
+  customEndpoint: "",
+  model: "dall-e-3",
+};
+function loadAISettings(): AISettings {
+  try {
+    const raw = localStorage.getItem(AI_SETTINGS_STORAGE_KEY);
+    if (!raw) return { ...defaultAISettings };
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return { ...defaultAISettings };
+    return {
+      providerId:
+        typeof parsed.providerId === "string" && parsed.providerId
+          ? parsed.providerId
+          : defaultAISettings.providerId,
+      apiKey: typeof parsed.apiKey === "string" ? parsed.apiKey : "",
+      customEndpoint:
+        typeof parsed.customEndpoint === "string" ? parsed.customEndpoint : "",
+      model:
+        typeof parsed.model === "string" && parsed.model
+          ? parsed.model
+          : defaultAISettings.model,
+    };
+  } catch {
+    return { ...defaultAISettings };
+  }
+}
+function persistAISettings(settings: AISettings) {
+  try {
+    localStorage.setItem(AI_SETTINGS_STORAGE_KEY, JSON.stringify(settings));
+  } catch {
+    /* Session settings remain usable if storage is unavailable. */
+  }
+}
+
 const cloneLayers = (layers: Layer[]): Layer[] => {
   return layers.map((layer) => ({
     ...layer,
@@ -120,12 +158,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   isTimelineVisible: false,
   isOnionSkin: false,
 
-  aiSettings: {
-    providerId: "mock",
-    apiKey: "",
-    customEndpoint: "",
-    model: "dall-e-3",
-  },
+  aiSettings: loadAISettings(),
   aiHistory: [],
   isAskAIDialogOpen: false,
   isAISettingsDialogOpen: false,
@@ -619,7 +652,11 @@ export const useAppStore = create<AppState>((set, get) => ({
   setIsTimelineVisible: (isTimelineVisible) => set({ isTimelineVisible }),
 
   setAISettings: (settings) =>
-    set((state) => ({ aiSettings: { ...state.aiSettings, ...settings } })),
+    set((state) => {
+      const aiSettings = { ...state.aiSettings, ...settings };
+      persistAISettings(aiSettings);
+      return { aiSettings };
+    }),
   addAIHistoryItem: (item) =>
     set((state) => ({
       aiHistory: [
