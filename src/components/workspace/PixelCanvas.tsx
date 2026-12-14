@@ -1,4 +1,6 @@
 import { registerCanvasInteractionFinisher } from "../../store/workspace";
+import { useCanvasViewStore } from "../../store/canvasView";
+import { CanvasRulers } from "./CanvasRulers";
 import {
   runAction,
   useInputSettings,
@@ -285,7 +287,6 @@ export const PixelCanvas: React.FC = () => {
     brushSize: baseBrushSize,
     brushOpacity: baseBrushOpacity,
     pixelPerfect,
-    showGrid,
     executeCommand,
     updateLayerData,
     selection,
@@ -2429,6 +2430,8 @@ export const PixelCanvas: React.FC = () => {
     };
   }, []);
 
+  const { showPixelGrid, showTileGrid, showRulers, tileWidth, tileHeight } =
+    useCanvasViewStore();
   const brushOffset = -Math.floor((brushSize - 1) / 2);
   const cursorLeft = canvasLeft + (hoverX + brushOffset) * zoom;
   const cursorTop = canvasTop + (hoverY + brushOffset) * zoom;
@@ -2549,7 +2552,7 @@ export const PixelCanvas: React.FC = () => {
             </pixiContainer>
           </Application>
         </div>
-        {showGrid && zoom >= 4 && (
+        {showPixelGrid && zoom >= 4 && (
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0"
@@ -2558,6 +2561,31 @@ export const PixelCanvas: React.FC = () => {
               backgroundImage: `linear-gradient(to right, rgba(0,0,0,.35) ${1 / zoom}px, transparent ${1 / zoom}px), linear-gradient(to bottom, rgba(0,0,0,.35) ${1 / zoom}px, transparent ${1 / zoom}px)`,
             }}
           />
+        )}
+        {showTileGrid && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]"
+          >
+            {tileWidth * zoom >= 4 && (
+              <div
+                className="absolute inset-y-0 right-0"
+                style={{
+                  left: tileWidth,
+                  backgroundImage: `repeating-linear-gradient(to right, #000b 0 ${1 / zoom}px, #fffc ${1 / zoom}px ${2 / zoom}px, transparent ${2 / zoom}px ${tileWidth}px)`,
+                }}
+              />
+            )}
+            {tileHeight * zoom >= 4 && (
+              <div
+                className="absolute inset-x-0 bottom-0"
+                style={{
+                  top: tileHeight,
+                  backgroundImage: `repeating-linear-gradient(to bottom, #000b 0 ${1 / zoom}px, #fffc ${1 / zoom}px ${2 / zoom}px, transparent ${2 / zoom}px ${tileHeight}px)`,
+                }}
+              />
+            )}
+          </div>
         )}
       </div>
 
@@ -2588,6 +2616,10 @@ export const PixelCanvas: React.FC = () => {
             </g>
           ))}
         </svg>
+      )}
+
+      {showRulers && (
+        <CanvasRulers left={canvasLeft} top={canvasTop} zoom={zoom} />
       )}
 
       {isPlaying && (

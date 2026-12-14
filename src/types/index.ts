@@ -63,7 +63,6 @@ export interface EditorState {
   brushSize: number;
   brushOpacity: number;
   pixelPerfect: boolean;
-  showGrid: boolean;
   zoom: number;
   pan: { x: number; y: number };
   selection: Uint8Array | null;
