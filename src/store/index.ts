@@ -30,7 +30,6 @@ export interface AppState
   setBrushSize: (size: number) => void;
   setBrushOpacity: (opacity: number) => void;
   setPixelPerfect: (enabled: boolean) => void;
-  setShowGrid: (visible: boolean) => void;
   setZoom: (zoom: number) => void;
   setPan: (pan: { x: number; y: number }) => void;
   setSelection: (selection: Uint8Array | null) => void;
@@ -152,7 +151,6 @@ export const useAppStore = create<AppState>((set, get) => ({
   brushSize: 1,
   brushOpacity: 100,
   pixelPerfect: false,
-  showGrid: false,
   zoom: 1,
   pan: { x: 0, y: 0 },
   selection: null,
@@ -217,7 +215,6 @@ export const useAppStore = create<AppState>((set, get) => ({
   setBrushSize: (size) => set({ brushSize: size }),
   setBrushOpacity: (opacity) => set({ brushOpacity: opacity }),
   setPixelPerfect: (enabled) => set({ pixelPerfect: enabled }),
-  setShowGrid: (showGrid) => set({ showGrid }),
   setZoom: (zoom) => set({ zoom }),
   setPan: (pan) => set({ pan }),
   setSelection: (selection) => set({ selection }),

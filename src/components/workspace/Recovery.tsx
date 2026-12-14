@@ -56,7 +56,6 @@ async function readSession(db: IDBDatabase) {
     selection: null,
     zoom: 1,
     pan: { x: 0, y: 0 },
-    showGrid: false,
     isOnionSkin: false,
     isTimelineVisible: false,
   };

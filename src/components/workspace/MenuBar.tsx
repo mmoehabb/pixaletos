@@ -1,6 +1,8 @@
 import { useFocusMode } from "../../store/focusMode";
 import { saveProject } from "../../store/savedProjects";
 import { SavedProjectsDialog } from "./SavedProjectsDialog";
+import { useCanvasViewStore } from "../../store/canvasView";
+import { TileGridSettingsDialog } from "./TileGridSettingsDialog";
 import { InputSettingsDialog } from "./InputSettingsDialog";
 import { useInputSettings } from "../../input/settings";
 import { copySelection, pasteSelection } from "../../utils/clipboard";
@@ -118,6 +120,9 @@ export function MenuBar() {
   const [transformMode, setTransformMode] = useState<TransformMode | null>(
     null,
   );
+  const { showPixelGrid, showTileGrid, showRulers, setPreferences } =
+    useCanvasViewStore();
+  const [isTileGridSettingsOpen, setIsTileGridSettingsOpen] = useState(false);
   const [isNewProjectDialogOpen, setIsNewProjectDialogOpen] = useState(false);
   const [isSpritesheetDialogOpen, setIsSpritesheetDialogOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -413,8 +418,20 @@ export function MenuBar() {
     { label: "Reset Zoom", onClick: () => store.setZoom(1) },
     { divider: true },
     {
-      label: store.showGrid ? "Hide Grid" : "Show Grid",
-      onClick: () => store.setShowGrid(!store.showGrid),
+      label: showPixelGrid ? "Hide Pixel Grid" : "Show Pixel Grid",
+      onClick: () => setPreferences({ showPixelGrid: !showPixelGrid }),
+    },
+    {
+      label: showTileGrid ? "Hide Tile Grid" : "Show Tile Grid",
+      onClick: () => setPreferences({ showTileGrid: !showTileGrid }),
+    },
+    {
+      label: "Tile Grid Settings...",
+      onClick: () => setIsTileGridSettingsOpen(true),
+    },
+    {
+      label: showRulers ? "Hide Rulers" : "Show Rulers",
+      onClick: () => setPreferences({ showRulers: !showRulers }),
     },
     {
       label: isReferenceOpen ? "Hide Reference View" : "Show Reference View",
@@ -594,6 +611,11 @@ export function MenuBar() {
       )}
       {savedProjectsOpen && (
         <SavedProjectsDialog onClose={() => setSavedProjectsOpen(false)} />
+      )}
+      {isTileGridSettingsOpen && (
+        <TileGridSettingsDialog
+          onClose={() => setIsTileGridSettingsOpen(false)}
+        />
       )}
       <AISettingsDialog />
       <InputSettingsDialog />

@@ -1,4 +1,4 @@
-import { test } from "node:test";
+import { test, after } from "./testRunner.mjs";
 import assert from "node:assert/strict";
 import { createSourceLoader } from "./loadSource.mjs";
 

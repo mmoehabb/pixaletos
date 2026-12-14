@@ -13,7 +13,6 @@ const documentKeys = [
   "pan",
   "past",
   "future",
-  "showGrid",
   "isOnionSkin",
   "isTimelineVisible",
 ] as const;
@@ -41,7 +40,7 @@ export function registerCanvasInteractionFinisher(finish: () => void) {
   };
 }
 
-function snapshot(state: AppState): TabDocument {
+function snapshot(state: TabDocument): TabDocument {
   return Object.fromEntries(
     documentKeys.map((key) => [key, state[key]]),
   ) as TabDocument;
@@ -80,7 +79,6 @@ const viewDefaults = {
   pan: { x: 0, y: 0 },
   past: [],
   future: [],
-  showGrid: false,
   isOnionSkin: false,
   isTimelineVisible: false,
   fps: 12,
@@ -88,7 +86,7 @@ const viewDefaults = {
 
 function replaceWorkspace(tabs: ProjectTab[], active: ProjectTab) {
   useAppStore.setState({
-    ...active.document,
+    ...snapshot(active.document),
     tabs,
     activeTabId: active.id,
     isPlaying: false,
