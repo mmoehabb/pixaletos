@@ -1,19 +1,16 @@
-import { test, after } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createServer } from "vite";
-const vite = await createServer({
-  server: { middlewareMode: true },
-  appType: "custom",
-  logLevel: "silent",
-});
-after(() => vite.close());
-const { useAppStore } = await vite.ssrLoadModule("/src/store/index.ts");
+import { createSourceLoader } from "./loadSource.mjs";
+
+const loadSource = await createSourceLoader();
+const { useAppStore } = await loadSource("src/store/index.ts");
 const {
   flipImage,
   getSelectionBounds,
   computeScaledBounds,
   scaleSelectionRegion,
-} = await vite.ssrLoadModule("/src/utils/transforms.ts");
+} = await loadSource("src/utils/transforms.ts");
+const workspace = await loadSource("src/store/workspace.ts");
 
 test("new projects have a frame with a stable active layer", () => {
   useAppStore.getState().createNewProject(4, 4);
@@ -105,8 +102,8 @@ test("pixel history targets the frame where the edit was made", () => {
 });
 
 test("paste redo restores the original pixels after a subsequent stroke", async () => {
-  const { copySelection, pasteSelection } = await vite.ssrLoadModule(
-    "/src/utils/clipboard.ts",
+  const { copySelection, pasteSelection } = await loadSource(
+    "src/utils/clipboard.ts",
   );
   useAppStore.getState().createNewProject(2, 2);
   copySelection();
@@ -152,7 +149,7 @@ test("AI edit undo selects its originating frame", () => {
 });
 
 test("cut history remains immutable across strokes and repeated undo and redo", async () => {
-  const { copySelection } = await vite.ssrLoadModule("/src/utils/clipboard.ts");
+  const { copySelection } = await loadSource("src/utils/clipboard.ts");
   useAppStore.getState().createNewProject(2, 2);
   const id = useAppStore.getState().activeLayerId;
   const initial = new Uint8ClampedArray(16);
@@ -256,4 +253,53 @@ test("computeScaledBounds clamps to 1x1 minimum and preserves aspect ratio with 
 
   const aspect = computeScaledBounds("se", src, 9, 3, true); // width -> 8 (2x), height -> 4 (2x)
   assert.deepEqual(aspect, { minX: 2, minY: 2, maxX: 9, maxY: 5 });
+});
+
+test("project tabs isolate edits, view state, history, and saved markers", () => {
+  useAppStore.setState({ tabs: [], activeTabId: null });
+  workspace.newProjectTab(64, 64, true);
+  workspace.newProjectTab(4, 5);
+  const first = useAppStore.getState().activeTabId;
+  assert.equal(workspace.currentTabs().length, 1);
+
+  const firstLayer = useAppStore.getState().layers[0];
+  const pixels = new Uint8ClampedArray(firstLayer.data);
+  pixels[3] = 255;
+  useAppStore.getState().updateLayerData(firstLayer.id, pixels);
+  useAppStore.getState().setZoom(3);
+  useAppStore.getState().addLayer();
+  workspace.newProjectTab(8, 9);
+  const second = useAppStore.getState().activeTabId;
+  assert.equal(useAppStore.getState().layers.length, 1);
+  assert.equal(useAppStore.getState().layers[0].data[3], 0);
+  assert.deepEqual(useAppStore.getState().dimensions, { width: 8, height: 9 });
+  useAppStore.getState().setFps(20);
+
+  workspace.activateTab(first);
+  assert.equal(useAppStore.getState().zoom, 3);
+  assert.equal(
+    useAppStore.getState().layers.find((layer) => layer.id === firstLayer.id)
+      .data[3],
+    255,
+  );
+  assert.equal(useAppStore.getState().layers.length, 2);
+  useAppStore.getState().undo();
+  assert.equal(useAppStore.getState().layers.length, 1);
+  useAppStore.getState().redo();
+  assert.equal(useAppStore.getState().layers.length, 2);
+  workspace.markTabSaved(first);
+  assert.deepEqual(workspace.currentTabs().map(workspace.isTabDirty), [
+    false,
+    true,
+  ]);
+
+  workspace.closeTab(first);
+  assert.equal(useAppStore.getState().activeTabId, second);
+  assert.equal(useAppStore.getState().fps, 20);
+  workspace.closeTab(second);
+  assert.deepEqual(useAppStore.getState().dimensions, {
+    width: 64,
+    height: 64,
+  });
+  assert.equal(workspace.currentTabs().length, 1);
 });

@@ -27,6 +27,7 @@ export const AskAIDialog: React.FC = () => {
     "auto",
   );
   const source = useRef<{
+    tabId: string | null;
     createdAt: string;
     updatedAt: string;
     frameId: string | null;
@@ -36,6 +37,7 @@ export const AskAIDialog: React.FC = () => {
     const state = useAppStore.getState();
     return (
       !!source.current &&
+      source.current.tabId === state.activeTabId &&
       source.current.createdAt === state.metadata.createdAt &&
       source.current.updatedAt === state.metadata.updatedAt &&
       source.current.frameId === state.activeKeyframeId &&
@@ -65,6 +67,7 @@ export const AskAIDialog: React.FC = () => {
     const currentState = useAppStore.getState();
     const context = serializeEditorContext(currentState);
     source.current = {
+      tabId: currentState.activeTabId,
       createdAt: currentState.metadata.createdAt,
       updatedAt: currentState.metadata.updatedAt,
       frameId: currentState.activeKeyframeId,

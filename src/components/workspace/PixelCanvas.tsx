@@ -1,3 +1,4 @@
+import { registerCanvasInteractionFinisher } from "../../store/workspace";
 import {
   runAction,
   useInputSettings,
@@ -416,14 +417,33 @@ export const PixelCanvas: React.FC = () => {
     const container = containerRef.current;
     if (!container) return;
 
+    const { activeTabId } = useAppStore.getState();
+    const size = `${dimensions.width}x${dimensions.height}`;
     const updateViewportSize = () => {
-      const rect = container.getBoundingClientRect();
-      useReferenceViewStore.getState().setCanvasViewportSize({
-        width: rect.width,
-        height: rect.height,
+      const { width, height } = container.getBoundingClientRect();
+      const state = useAppStore.getState();
+      if (state.activeTabId !== activeTabId) return;
+      useReferenceViewStore.getState().setCanvasViewportSize({ width, height });
+      const tab = state.tabs.find((item) => item.id === activeTabId);
+      const previous = tab?.fittedViewport;
+      if (!tab || (previous?.width === width && previous.height === height))
+        return;
+      const pan =
+        previous && tab.fittedSize === size
+          ? {
+              x: state.pan.x + (width - previous.width) / 2,
+              y: state.pan.y + (height - previous.height) / 2,
+            }
+          : state.pan;
+      useAppStore.setState({
+        pan,
+        tabs: state.tabs.map((item) =>
+          item.id === activeTabId
+            ? { ...item, fittedViewport: { width, height } }
+            : item,
+        ),
       });
     };
-    updateViewportSize();
     const resizeObserver = new ResizeObserver(updateViewportSize);
     resizeObserver.observe(container);
     const fit = () => {
@@ -445,11 +465,19 @@ export const PixelCanvas: React.FC = () => {
       const panY = (containerRect.height - dimensions.height) / 2;
       setPan({ x: panX, y: panY });
     };
-    fit();
-    const observer = new ResizeObserver(fit);
-    observer.observe(container);
+    const { tabs } = useAppStore.getState();
+    if (tabs.find((tab) => tab.id === activeTabId)?.fittedSize !== size) {
+      fit();
+      useAppStore.setState((state) => ({
+        tabs: state.tabs.map((tab) =>
+          tab.id === activeTabId
+            ? { ...tab, fittedSize: size, fittedViewport: undefined }
+            : tab,
+        ),
+      }));
+    }
+    updateViewportSize();
     return () => {
-      observer.disconnect();
       resizeObserver.disconnect();
     };
   }, [dimensions.width, dimensions.height, setZoom, setPan]);
@@ -2391,9 +2419,11 @@ export const PixelCanvas: React.FC = () => {
     const visibility = () => {
       if (document.hidden) finish();
     };
+    const unregister = registerCanvasInteractionFinisher(finish);
     window.addEventListener("blur", finish);
     document.addEventListener("visibilitychange", visibility);
     return () => {
+      unregister();
       window.removeEventListener("blur", finish);
       document.removeEventListener("visibilitychange", visibility);
     };

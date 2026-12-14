@@ -1,13 +1,11 @@
 import { useState, type FormEvent } from "react";
-import { useAppStore } from "../../store";
-import { markProjectSaved, saveProject } from "../../utils/project";
+import { newProjectTab } from "../../store/workspace";
 
 interface NewProjectDialogProps {
   onClose: () => void;
 }
 
 export function NewProjectDialog({ onClose }: NewProjectDialogProps) {
-  const store = useAppStore();
   const [width, setWidth] = useState(64);
   const [height, setHeight] = useState(64);
   const isValidSize =
@@ -18,11 +16,9 @@ export function NewProjectDialog({ onClose }: NewProjectDialogProps) {
     width <= 4096 &&
     height <= 4096;
 
-  const createProject = (shouldSave: boolean) => {
+  const createProject = () => {
     if (!isValidSize) return;
-    if (shouldSave) saveProject(store);
-    store.createNewProject(width, height);
-    markProjectSaved();
+    newProjectTab(width, height);
     onClose();
   };
 
@@ -36,7 +32,7 @@ export function NewProjectDialog({ onClose }: NewProjectDialogProps) {
       <form
         onSubmit={(event: FormEvent) => {
           event.preventDefault();
-          createProject(false);
+          createProject();
         }}
         className="w-full max-w-sm rounded-lg border border-white/10 bg-[#191c23] p-5 shadow-2xl"
       >
@@ -44,8 +40,7 @@ export function NewProjectDialog({ onClose }: NewProjectDialogProps) {
           New Project
         </h2>
         <p className="mt-1 text-sm text-neutral-400">
-          Choose a canvas size. You can save the current project before starting
-          over.
+          Choose a canvas size for the new project.
         </p>
         <div className="mt-4 grid grid-cols-2 gap-3">
           <label className="text-sm text-neutral-300">
@@ -88,17 +83,9 @@ export function NewProjectDialog({ onClose }: NewProjectDialogProps) {
           <button
             type="submit"
             disabled={!isValidSize}
-            className="rounded px-3 py-1.5 text-sm text-neutral-300 hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
           >
-            Don&apos;t Save
-          </button>
-          <button
-            type="button"
-            disabled={!isValidSize}
-            onClick={() => createProject(true)}
-            className="rounded bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Save &amp; New
+            Create
           </button>
         </div>
       </form>

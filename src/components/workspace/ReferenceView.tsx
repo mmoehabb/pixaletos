@@ -607,7 +607,9 @@ const CanvasCameraBody: React.FC = () => {
   );
 };
 
-export const ReferenceView: React.FC = () => {
+export const ReferenceView: React.FC<{ hidden?: boolean }> = ({
+  hidden = false,
+}) => {
   const {
     isOpen,
     isMinimized,
@@ -654,7 +656,7 @@ export const ReferenceView: React.FC = () => {
 
   // Re-clamp overlay when workspace container resizes
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || hidden) return;
     const parent = overlayRef.current?.parentElement;
     if (!parent) return;
 
@@ -679,7 +681,7 @@ export const ReferenceView: React.FC = () => {
 
     observer.observe(parent);
     return () => observer.disconnect();
-  }, [isOpen, getParentBounds]);
+  }, [isOpen, hidden, getParentBounds]);
 
   if (!isOpen) return null;
 
@@ -742,6 +744,7 @@ export const ReferenceView: React.FC = () => {
   return (
     <div
       ref={overlayRef}
+      hidden={hidden}
       data-reference-view
       role="region"
       aria-label="Reference View"
@@ -758,7 +761,7 @@ export const ReferenceView: React.FC = () => {
           : `${size.height}px`,
         opacity,
       }}
-      className="absolute z-30 flex flex-col overflow-hidden rounded-lg border border-white/12 bg-[#191c23] text-neutral-200 shadow-2xl"
+      className="absolute z-30 flex [&[hidden]]:hidden flex-col overflow-hidden rounded-lg border border-white/12 bg-[#191c23] text-neutral-200 shadow-2xl"
     >
       {/* Title Bar / Drag Handle */}
       <div

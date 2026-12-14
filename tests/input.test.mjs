@@ -1,12 +1,8 @@
-import { test, after } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createServer } from "vite";
-const vite = await createServer({
-  server: { middlewareMode: true },
-  appType: "custom",
-  logLevel: "silent",
-});
-after(() => vite.close());
+import { createSourceLoader } from "./loadSource.mjs";
+
+const loadSource = await createSourceLoader();
 const {
   penButton,
   pressureFactor,
@@ -14,8 +10,8 @@ const {
   keyInput,
   useInputSettings,
   runAction,
-} = await vite.ssrLoadModule("/src/input/settings.ts");
-const { useAppStore } = await vite.ssrLoadModule("/src/store/index.ts");
+} = await loadSource("src/input/settings.ts");
+const { useAppStore } = await loadSource("src/store/index.ts");
 test("pen chords prioritize eraser and side button over tip contact", () => {
   assert.equal(penButton(3), 2);
   assert.equal(penButton(33), 5);

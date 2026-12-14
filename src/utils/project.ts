@@ -2,38 +2,10 @@ import { useAppStore } from "../store";
 import type { AppState } from "../store";
 import { saveAs } from "file-saver";
 
-let savedState: {
-  updatedAt: string;
-  name: string;
-  fps: number;
-  past: AppState["past"];
-} | null = null;
-export function markProjectSaved() {
-  const state = useAppStore.getState();
-  savedState = {
-    updatedAt: state.metadata.updatedAt,
-    name: state.metadata.name,
-    fps: state.fps,
-    past: state.past,
-  };
-}
+import { currentTabs, isTabDirty, openProjectTab } from "../store/workspace";
+
 export function hasUnsavedChanges() {
-  if (!savedState) return false;
-  const state = useAppStore.getState();
-  return (
-    savedState.updatedAt !== state.metadata.updatedAt ||
-    savedState.name !== state.metadata.name ||
-    savedState.fps !== state.fps ||
-    savedState.past !== state.past
-  );
-}
-function mayReplaceProject() {
-  return (
-    !hasUnsavedChanges() ||
-    window.confirm(
-      "You have unsaved changes. Open another project and discard them? A local recovery copy may be available.",
-    )
-  );
+  return currentTabs().some(isTabDirty);
 }
 
 const MAX_CANVAS_DIMENSION = 4096;
@@ -80,13 +52,18 @@ function base64ToUint8ClampedArray(base64: string): Uint8ClampedArray {
   return bytes;
 }
 
-export function saveProject(store: AppState) {
-  store.updateCurrentKeyframe();
-  const freshStore = useAppStore.getState();
+export function exportProjectJSON() {
+  const id = useAppStore.getState().activeTabId;
+  const tab = currentTabs().find((item) => item.id === id);
+  if (!tab) return;
+  const freshStore = tab.document;
 
   const serializedKeyframes = freshStore.keyframes.map((kf) => ({
     id: kf.id,
-    layers: kf.layers.map((layer) => ({
+    layers: (kf.id === freshStore.activeKeyframeId
+      ? freshStore.layers
+      : kf.layers
+    ).map((layer) => ({
       ...layer,
       data: uint8ClampedArrayToBase64(layer.data),
     })),
@@ -109,13 +86,11 @@ export function saveProject(store: AppState) {
     type: "application/json",
   });
 
-  const filename = `${store.metadata.name.replace(/[^a-z0-9]/gi, "_").toLowerCase() || "project"}.json`;
+  const filename = `${freshStore.metadata.name.replace(/[^a-z0-9]/gi, "_").toLowerCase() || "project"}.json`;
   saveAs(blob, filename);
-  markProjectSaved();
 }
 
-export function loadProject(store: AppState) {
-  if (!mayReplaceProject()) return;
+export function loadProject() {
   const input = document.createElement("input");
   input.type = "file";
   input.accept = ".json,application/json";
@@ -220,7 +195,7 @@ export function loadProject(store: AppState) {
           );
         }
 
-        store.loadProjectState(
+        openProjectTab(
           {
             name:
               typeof projectData.metadata?.name === "string"
@@ -240,7 +215,6 @@ export function loadProject(store: AppState) {
           projectData.fps || 12,
           projectData.activeKeyframeId,
         );
-        markProjectSaved();
       } catch (error) {
         console.error("Failed to load project:", error);
         alert("Failed to load project file.");
@@ -255,8 +229,7 @@ export function loadProject(store: AppState) {
 }
 
 /** Decode a PNG into editor-native RGBA pixels and make it the current project. */
-export function importPNG(store: AppState) {
-  if (!mayReplaceProject()) return;
+export function importPNG() {
   const input = document.createElement("input");
   input.type = "file";
   input.accept = "image/png";
@@ -291,7 +264,7 @@ export function importPNG(store: AppState) {
             data,
           },
         ];
-        store.loadProjectState(
+        openProjectTab(
           {
             name: file.name.replace(/\.png$/i, "") || "Imported image",
             createdAt: now,
@@ -311,7 +284,6 @@ export function importPNG(store: AppState) {
           layerId,
           12,
         );
-        markProjectSaved();
       } catch (error) {
         console.error("Failed to import PNG:", error);
         alert("Could not import this PNG file.");

@@ -1,6 +1,6 @@
 import { useAppStore } from "../../store";
 
-export function BrushControls() {
+export function BrushControls({ compact = false }: { compact?: boolean }) {
   const { brushSize, brushOpacity, setBrushSize, setBrushOpacity } =
     useAppStore();
 
@@ -8,7 +8,11 @@ export function BrushControls() {
     <div
       role="group"
       aria-label="Brush settings"
-      className="order-last flex w-full min-w-0 items-center gap-4 border-t border-white/8 py-2 xl:order-none xl:ml-6 xl:w-auto xl:gap-6 xl:border-t-0 xl:py-0"
+      className={
+        compact
+          ? "flex w-full flex-col gap-2 border-t border-white/8 pt-3 [&>label]:!w-full [&_input]:!w-auto [&_input]:!flex-1"
+          : "order-last flex w-full min-w-0 items-center gap-4 border-t border-white/8 py-2 xl:order-none xl:ml-6 xl:w-auto xl:gap-6 xl:border-t-0 xl:py-0"
+      }
     >
       <label className="flex min-w-0 flex-1 items-center gap-2 text-xs text-neutral-400 xl:flex-none">
         <span>Size</span>
