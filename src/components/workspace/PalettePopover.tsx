@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { PaletteGeneratorDialog } from "./PaletteGeneratorDialog";
 import { ColorPopover } from "./ColorPopover";
 import { Plus, Trash2, Edit2, X } from "lucide-react";
 import { usePalettes } from "../../hooks/usePalettes";
@@ -26,6 +27,7 @@ export const PalettePopover: React.FC<PalettePopoverProps> = ({
     return localStorage.getItem("pixalitos_active_palette") || "pico-8";
   });
   const [isEditingName, setIsEditingName] = useState(false);
+  const [generatorOpen, setGeneratorOpen] = useState(false);
   const [editName, setEditName] = useState("");
 
   const setActivePaletteIdWithStorage = (id: string) => {
@@ -208,6 +210,12 @@ export const PalettePopover: React.FC<PalettePopoverProps> = ({
             </button>
           )}
           <button
+            onClick={() => setGeneratorOpen(true)}
+            className="w-full rounded bg-indigo-500/15 py-1.5 text-sm font-medium text-indigo-200 hover:bg-indigo-500/25"
+          >
+            Generate Palette
+          </button>
+          <button
             onClick={handleAddPalette}
             className="w-full text-xs text-indigo-400 hover:text-indigo-300 py-1 font-medium transition-colors"
           >
@@ -218,6 +226,17 @@ export const PalettePopover: React.FC<PalettePopoverProps> = ({
           Left-click for FG • Right-click for BG
         </div>
       </div>
+      {generatorOpen && (
+        <PaletteGeneratorDialog
+          foregroundColor={foregroundColor}
+          onCancel={() => setGeneratorOpen(false)}
+          onSave={(name, colors) => {
+            setActivePaletteIdWithStorage(addPalette(name, colors));
+            setIsEditingName(false);
+            setGeneratorOpen(false);
+          }}
+        />
+      )}
     </ColorPopover>
   );
 };
