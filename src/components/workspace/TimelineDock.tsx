@@ -83,9 +83,12 @@ export function TimelineDock() {
       }
 
       const delay = 1000 / fps;
+      const tabId = useAppStore.getState().activeTabId;
       playIntervalRef.current = window.setInterval(() => {
+        const state = useAppStore.getState();
+        if (state.activeTabId !== tabId || !state.isPlaying) return;
         const currentIndex = keyframes.findIndex(
-          (k) => k.id === useAppStore.getState().activeKeyframeId,
+          (k) => k.id === state.activeKeyframeId,
         );
         const nextIndex = (currentIndex + 1) % keyframes.length;
         selectKeyframe(keyframes[nextIndex].id);

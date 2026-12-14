@@ -1,9 +1,11 @@
+import { useFocusMode } from "../../store/focusMode";
+import { saveProject } from "../../store/savedProjects";
 import { keyInput, runAction, useInputSettings } from "../../input/settings";
 import { copySelection, pasteSelection } from "../../utils/clipboard";
 import React, { useEffect, useRef } from "react";
 import { useAppStore } from "../../store";
 import type { Tool, Command } from "../../types";
-import { importPNG, loadProject, saveProject } from "../../utils/project";
+import { importPNG, loadProject } from "../../utils/project";
 
 export const KeyboardShortcuts: React.FC = () => {
   const { setTool, undo, redo, setZoom, zoom, setSelection } = useAppStore();
@@ -16,9 +18,38 @@ export const KeyboardShortcuts: React.FC = () => {
         document.querySelector('[aria-modal="true"]')
       )
         return;
+      const focus = useFocusMode.getState();
+      if (e.key === "Escape" && focus.isFocusMode) {
+        e.preventDefault();
+        if (focus.openDrawer) {
+          const drawer = focus.openDrawer;
+          focus.closeDrawer();
+          document
+            .querySelector<HTMLButtonElement>(
+              `button[aria-controls="workspace-${drawer === "left" ? "tools" : "layers"}"]`,
+            )
+            ?.focus();
+        } else if (useAppStore.getState().selection) {
+          setSelection(null);
+        } else {
+          focus.toggleFocusMode();
+        }
+        return;
+      }
       const target = e.target as HTMLElement;
       if (target?.closest("input, textarea, select, [contenteditable=true]"))
         return;
+      if (
+        e.code === "KeyF" &&
+        e.shiftKey &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey
+      ) {
+        e.preventDefault();
+        if (!e.repeat) focus.toggleFocusMode();
+        return;
+      }
       const mapped = useInputSettings.getState().bindings[keyInput(e)];
       if (mapped) {
         e.preventDefault();
@@ -48,19 +79,19 @@ export const KeyboardShortcuts: React.FC = () => {
         }
 
         if (e.key.toLowerCase() === "s") {
-          saveProject(useAppStore.getState());
+          void saveProject();
           e.preventDefault();
           return;
         }
 
         if (e.key.toLowerCase() === "o") {
-          loadProject(useAppStore.getState());
+          loadProject();
           e.preventDefault();
           return;
         }
 
         if (e.key.toLowerCase() === "i") {
-          importPNG(useAppStore.getState());
+          importPNG();
           e.preventDefault();
           return;
         }

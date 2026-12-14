@@ -1,16 +1,12 @@
-import { test, after } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createServer } from "vite";
+import { createSourceLoader } from "./loadSource.mjs";
 
-const vite = await createServer({
-  server: { middlewareMode: true },
-  appType: "custom",
-  logLevel: "silent",
-});
-after(() => vite.close());
+const loadSource = await createSourceLoader();
 
-const { pickLockedDirection, projectOntoLockedDirection } =
-  await vite.ssrLoadModule("/src/utils/brushLock.ts");
+const { pickLockedDirection, projectOntoLockedDirection } = await loadSource(
+  "src/utils/brushLock.ts",
+);
 
 test("pickLockedDirection returns null when pointer has not moved past minDistance", () => {
   assert.equal(pickLockedDirection({ x: 10, y: 10 }, { x: 10, y: 10 }), null);

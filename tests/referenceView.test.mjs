@@ -1,13 +1,8 @@
-import { test, after } from "node:test";
+import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createServer } from "vite";
+import { createSourceLoader } from "./loadSource.mjs";
 
-const vite = await createServer({
-  server: { middlewareMode: true },
-  appType: "custom",
-  logLevel: "silent",
-});
-after(() => vite.close());
+const loadSource = await createSourceLoader();
 
 const {
   useReferenceViewStore,
@@ -16,7 +11,7 @@ const {
   REFERENCE_VIEW_MIN_WIDTH,
   REFERENCE_VIEW_MIN_HEIGHT,
   REFERENCE_VIEW_HEADER_HEIGHT,
-} = await vite.ssrLoadModule("/src/store/referenceView.ts");
+} = await loadSource("src/store/referenceView.ts");
 
 test("referenceView store toggles open, minimize, mode, and opacity clamping", () => {
   const store = useReferenceViewStore.getState();

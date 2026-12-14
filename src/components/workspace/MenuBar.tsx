@@ -1,3 +1,6 @@
+import { useFocusMode } from "../../store/focusMode";
+import { saveProject } from "../../store/savedProjects";
+import { SavedProjectsDialog } from "./SavedProjectsDialog";
 import { InputSettingsDialog } from "./InputSettingsDialog";
 import { useInputSettings } from "../../input/settings";
 import { copySelection, pasteSelection } from "../../utils/clipboard";
@@ -8,7 +11,7 @@ import {
   exportToPNG,
   importPNG,
   loadProject,
-  saveProject,
+  exportProjectJSON,
 } from "../../utils/project";
 import { flipImage, rotateImage, resizeCanvas } from "../../utils/transforms";
 import { TransformDialog, type TransformMode } from "./TransformDialog";
@@ -110,6 +113,7 @@ function MenuDropdown({
 }
 
 export function MenuBar() {
+  const isFocusMode = useFocusMode((state) => state.isFocusMode);
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [transformMode, setTransformMode] = useState<TransformMode | null>(
     null,
@@ -117,6 +121,7 @@ export function MenuBar() {
   const [isNewProjectDialogOpen, setIsNewProjectDialogOpen] = useState(false);
   const [isSpritesheetDialogOpen, setIsSpritesheetDialogOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [savedProjectsOpen, setSavedProjectsOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [exportScale, setExportScale] = useState(1);
@@ -225,6 +230,14 @@ export function MenuBar() {
     } satisfies Command);
   };
 
+  useEffect(
+    () =>
+      useFocusMode.subscribe((state) => {
+        if (state.isFocusMode) setOpenMenu(null);
+      }),
+    [],
+  );
+
   const handleToggle = (menuName: string) => {
     setOpenMenu(openMenu === menuName ? null : menuName);
   };
@@ -238,19 +251,27 @@ export function MenuBar() {
     {
       label: "Import PNG...",
       shortcut: "Ctrl+I",
-      onClick: () => importPNG(store),
+      onClick: () => importPNG(),
     },
     {
       label: "Open Project...",
       shortcut: "Ctrl+O",
-      onClick: () => loadProject(store),
+      onClick: () => loadProject(),
+    },
+    {
+      label: "Open Saved Project...",
+      onClick: () => setSavedProjectsOpen(true),
     },
     {
       label: "Save Project",
       shortcut: "Ctrl+S",
-      onClick: () => saveProject(store),
+      onClick: () => void saveProject(),
     },
     { divider: true },
+    {
+      label: "Export Project JSON...",
+      onClick: exportProjectJSON,
+    },
     {
       label: "Export as PNG",
       shortcut: "Ctrl+E",
@@ -375,6 +396,11 @@ export function MenuBar() {
 
   const viewItems: MenuItem[] = [
     {
+      label: "Focus Mode",
+      shortcut: "Shift+F",
+      onClick: () => useFocusMode.getState().toggleFocusMode(),
+    },
+    {
       label: "Zoom In",
       shortcut: "Ctrl++",
       onClick: () => store.setZoom(Math.min(20, store.zoom + 0.5)),
@@ -434,18 +460,20 @@ export function MenuBar() {
 
   return (
     <>
-      <nav aria-label="Application menu" className="flex gap-1 text-sm">
-        {menus.map((menu) => (
-          <MenuDropdown
-            key={menu.label}
-            label={menu.label}
-            items={menu.items}
-            isOpen={openMenu === menu.label}
-            onToggle={() => handleToggle(menu.label)}
-            onClose={() => setOpenMenu(null)}
-          />
-        ))}
-      </nav>
+      {!isFocusMode && (
+        <nav aria-label="Application menu" className="flex gap-1 text-sm">
+          {menus.map((menu) => (
+            <MenuDropdown
+              key={menu.label}
+              label={menu.label}
+              items={menu.items}
+              isOpen={openMenu === menu.label}
+              onToggle={() => handleToggle(menu.label)}
+              onClose={() => setOpenMenu(null)}
+            />
+          ))}
+        </nav>
+      )}
       {helpOpen && (
         <div
           role="dialog"
@@ -563,6 +591,9 @@ export function MenuBar() {
       )}
       {isSpritesheetDialogOpen && (
         <SpritesheetDialog onClose={() => setIsSpritesheetDialogOpen(false)} />
+      )}
+      {savedProjectsOpen && (
+        <SavedProjectsDialog onClose={() => setSavedProjectsOpen(false)} />
       )}
       <AISettingsDialog />
       <InputSettingsDialog />

@@ -1,3 +1,4 @@
+import type { WorkspaceState } from "./workspace";
 import { create } from "zustand";
 import type {
   ProjectState,
@@ -14,7 +15,13 @@ import type {
 } from "../types";
 
 export interface AppState
-  extends ProjectState, EditorState, HistoryState, AnimationState, AIState {
+  extends
+    WorkspaceState,
+    ProjectState,
+    EditorState,
+    HistoryState,
+    AnimationState,
+    AIState {
   createNewProject: (width?: number, height?: number) => void;
   setDimensions: (width: number, height: number) => void;
   setTool: (tool: Tool) => void;
@@ -125,6 +132,8 @@ const cloneLayers = (layers: Layer[]): Layer[] => {
 };
 
 export const useAppStore = create<AppState>((set, get) => ({
+  tabs: [],
+  activeTabId: null,
   metadata: {
     name: "Untitled Project",
     createdAt: new Date().toISOString(),
