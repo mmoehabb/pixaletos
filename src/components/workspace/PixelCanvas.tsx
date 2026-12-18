@@ -1,3 +1,4 @@
+import { beginMove } from "../../utils/selectionMove";
 import { registerCanvasInteractionFinisher } from "../../store/workspace";
 import { useCanvasViewStore } from "../../store/canvasView";
 import { CanvasRulers } from "./CanvasRulers";
@@ -1205,6 +1206,7 @@ export const PixelCanvas: React.FC = () => {
     setPreviewDataVersion((v) => v + 1);
   };
 
+  const drag = useRef<ReturnType<typeof beginMove> | null>(null);
   // Move / Rotate Tool state
   const movedSelectionData = useRef<Uint8Array | null>(null); // Store original selected pixels before move/rotate
   const originalLayerData = useRef<Uint8ClampedArray | null>(null);
@@ -1424,14 +1426,6 @@ export const PixelCanvas: React.FC = () => {
           if (Math.sqrt(handleDx * handleDx + handleDy * handleDy) <= 3) {
             isDraggingRotateHandle.current = true;
           } else {
-            // Also allow dragging anywhere else to just move it
-            originalLayerData.current = new Uint8ClampedArray(layer.data);
-            movedSelectionData.current = new Uint8Array(
-              dimensions.width * dimensions.height,
-            );
-            movedSelectionData.current.set(selection);
-
-            // Revert back to move tool logic if not interacting with handles directly
             isDraggingRotateHandle.current = false;
             // Hacky but works to allow moving while rotate tool is active but not clicking handle
           }
@@ -1440,6 +1434,17 @@ export const PixelCanvas: React.FC = () => {
 
       if (
         currentTool === "move" ||
+        (currentTool === "scale" && !scaleHandle.current) ||
+        (currentTool === "rotate" &&
+          !isDraggingPivot.current &&
+          !isDraggingRotateHandle.current)
+      ) {
+        drag.current = beginMove(layer.data, selection, dimensions.width);
+        drag.current.preview(previewDataRef.current, 0, 0);
+        setPreviewDataVersion((v) => v + 1);
+        return;
+      }
+      if (
         currentTool === "scale" ||
         isDraggingRotateHandle.current ||
         (currentTool === "rotate" && !isDraggingPivot.current)
@@ -1678,6 +1683,17 @@ export const PixelCanvas: React.FC = () => {
     const layer = layers.find((l) => l.id === activeLayerId);
     if (!layer || !layer.visible) return;
 
+    if (drag.current && startDrawPos.current) {
+      lastDrawPos.current = { x, y };
+      drag.current.preview(
+        previewDataRef.current,
+        x - startDrawPos.current.x,
+        y - startDrawPos.current.y,
+      );
+      setPreviewDataVersion((v) => v + 1);
+      return;
+    }
+
     if (
       (currentTool === "move" ||
         currentTool === "rotate" ||
@@ -1778,48 +1794,6 @@ export const PixelCanvas: React.FC = () => {
           }
           setPreviewDataVersion((v) => v + 1);
         }
-        return;
-      }
-
-      if (
-        currentTool === "move" ||
-        (currentTool === "scale" && !scaleHandle.current)
-      ) {
-        lastDrawPos.current = { x, y };
-        const dx = x - startDrawPos.current.x;
-        const dy = y - startDrawPos.current.y;
-
-        // Draw the moved selection to previewData
-        previewDataRef.current.fill(0);
-        for (let py = 0; py < dimensions.height; py++) {
-          for (let px = 0; px < dimensions.width; px++) {
-            if (
-              movedSelectionData.current &&
-              movedSelectionData.current[py * dimensions.width + px]
-            ) {
-              const srcIdx = (py * dimensions.width + px) * 4;
-              const destX = px + dx;
-              const destY = py + dy;
-              if (
-                destX >= 0 &&
-                destX < dimensions.width &&
-                destY >= 0 &&
-                destY < dimensions.height
-              ) {
-                const destIdx = (destY * dimensions.width + destX) * 4;
-                previewDataRef.current[destIdx] =
-                  originalLayerData.current[srcIdx];
-                previewDataRef.current[destIdx + 1] =
-                  originalLayerData.current[srcIdx + 1];
-                previewDataRef.current[destIdx + 2] =
-                  originalLayerData.current[srcIdx + 2];
-                previewDataRef.current[destIdx + 3] =
-                  originalLayerData.current[srcIdx + 3];
-              }
-            }
-          }
-        }
-        setPreviewDataVersion((v) => v + 1);
         return;
       }
     }
@@ -2043,6 +2017,24 @@ export const PixelCanvas: React.FC = () => {
       if (!activeLayerId) return;
 
       if (
+        drag.current &&
+        startDrawPos.current &&
+        lastDrawPos.current &&
+        activeLayerId
+      ) {
+        const move = drag.current;
+        drag.current = null;
+        previewDataRef.current.fill(0);
+        setPreviewDataVersion((v) => v + 1);
+        move.commit(
+          activeLayerId,
+          lastDrawPos.current.x - startDrawPos.current.x,
+          lastDrawPos.current.y - startDrawPos.current.y,
+        );
+        return;
+      }
+
+      if (
         (currentTool === "move" ||
           currentTool === "rotate" ||
           currentTool === "scale") &&
@@ -2148,9 +2140,6 @@ export const PixelCanvas: React.FC = () => {
 
         if (currentTool === "rotate") {
           isDraggingPivot.current = false;
-          // Note: if user dragged but not via rotate handle or pivot, it will behave as a move
-          // and fall through to the move tool block below, except we need to let it.
-          // Let's add a check if they were dragging the handle.
           if (isDraggingRotateHandle.current) {
             isDraggingRotateHandle.current = false;
             if (layer) {
@@ -2255,98 +2244,6 @@ export const PixelCanvas: React.FC = () => {
             return;
           }
         }
-
-        const dx = lastDrawPos.current.x - startDrawPos.current.x;
-        const dy = lastDrawPos.current.y - startDrawPos.current.y;
-
-        if (layer) {
-          // Clicking a selection without dragging must not clear its pixels.
-          if (dx === 0 && dy === 0) {
-            updateLayerData(
-              activeLayerId,
-              new Uint8ClampedArray(originalLayerData.current),
-            );
-            strokeDiff.current.clear();
-            originalLayerData.current = null;
-            movedSelectionData.current = null;
-            return;
-          }
-
-          // Apply preview data to layer
-          for (let i = 0; i < previewDataRef.current.length; i += 4) {
-            if (previewDataRef.current[i + 3] > 0) {
-              // If preview has pixel
-              const pxIdx = i;
-              // Track new pixel
-              if (!strokeDiff.current.has(pxIdx)) {
-                strokeDiff.current.set(pxIdx, {
-                  oldColor: {
-                    r: layer.data[pxIdx],
-                    g: layer.data[pxIdx + 1],
-                    b: layer.data[pxIdx + 2],
-                    a: layer.data[pxIdx + 3],
-                  },
-                  newColor: {
-                    r: previewDataRef.current[pxIdx],
-                    g: previewDataRef.current[pxIdx + 1],
-                    b: previewDataRef.current[pxIdx + 2],
-                    a: previewDataRef.current[pxIdx + 3],
-                  },
-                });
-              } else {
-                strokeDiff.current.get(pxIdx)!.newColor = {
-                  r: previewDataRef.current[pxIdx],
-                  g: previewDataRef.current[pxIdx + 1],
-                  b: previewDataRef.current[pxIdx + 2],
-                  a: previewDataRef.current[pxIdx + 3],
-                };
-              }
-              layer.data[pxIdx] = previewDataRef.current[pxIdx];
-              layer.data[pxIdx + 1] = previewDataRef.current[pxIdx + 1];
-              layer.data[pxIdx + 2] = previewDataRef.current[pxIdx + 2];
-              layer.data[pxIdx + 3] = previewDataRef.current[pxIdx + 3];
-            }
-          }
-
-          // Shift the selection bits
-          const newSelection = new Uint8Array(
-            dimensions.width * dimensions.height,
-          );
-          for (let py = 0; py < dimensions.height; py++) {
-            for (let px = 0; px < dimensions.width; px++) {
-              if (
-                movedSelectionData.current &&
-                movedSelectionData.current[py * dimensions.width + px]
-              ) {
-                const destX = px + dx;
-                const destY = py + dy;
-                if (
-                  destX >= 0 &&
-                  destX < dimensions.width &&
-                  destY >= 0 &&
-                  destY < dimensions.height
-                ) {
-                  newSelection[destY * dimensions.width + destX] = 1;
-                }
-              }
-            }
-          }
-          setSelection(newSelection);
-
-          updateLayerData(activeLayerId, new Uint8ClampedArray(layer.data));
-          commitDrawing(
-            activeLayerId,
-            Array.from(strokeDiff.current.entries()),
-          );
-
-          strokeDiff.current.clear();
-          previewDataRef.current.fill(0);
-          setPreviewDataVersion((v) => v + 1);
-
-          originalLayerData.current = null;
-          movedSelectionData.current = null;
-        }
-        return;
       }
 
       if (["pencil", "eraser", "blur", "sharpen"].includes(currentTool)) {
@@ -2529,7 +2426,11 @@ export const PixelCanvas: React.FC = () => {
                   )}
                   <CanvasLayer
                     key={layer.id}
-                    data={layer.data}
+                    data={
+                      layer.id === activeLayerId && drag.current
+                        ? drag.current.background
+                        : layer.data
+                    }
                     opacity={layer.opacity}
                     visible={layer.visible}
                     dimensions={dimensions}
