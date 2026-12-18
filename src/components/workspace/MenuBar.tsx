@@ -303,6 +303,7 @@ export function MenuBar() {
       onClick: () => setTransformMode("canvas"),
     },
     { label: "Resize...", onClick: () => setTransformMode("scale") },
+    { label: "Offset...", onClick: () => setTransformMode("offset") },
     { divider: true },
     { label: "Crop...", onClick: () => setTransformMode("crop") },
     {

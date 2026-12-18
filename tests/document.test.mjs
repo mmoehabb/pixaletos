@@ -6,6 +6,7 @@ const loadSource = await createSourceLoader();
 const { useAppStore } = await loadSource("src/store/index.ts");
 const {
   flipImage,
+  offsetImage,
   getSelectionBounds,
   computeScaledBounds,
   scaleSelectionRegion,
@@ -58,6 +59,28 @@ test("horizontal flip preserves layer identity and moves pixels", () => {
   const [flipped] = flipImage([layer], { width: 2, height: 1 }, true);
   assert.equal(flipped.id, layer.id);
   assert.deepEqual([...flipped.data], [0, 0, 0, 0, 1, 2, 3, 255]);
+});
+
+test("offset wraps signed shifts on both axes and preserves RGBA and layer metadata", () => {
+  const layer = {
+    id: "tile",
+    name: "Tile",
+    visible: false,
+    opacity: 0.5,
+    data: new Uint8ClampedArray([
+      1, 2, 3, 255, 4, 5, 6, 128, 7, 8, 9, 0, 10, 11, 12, 255, 13, 14, 15, 255,
+      16, 17, 18, 255,
+    ]),
+  };
+  const source = [...layer.data];
+  const pixel = (index) => source.slice(index * 4, index * 4 + 4);
+  const size = { width: 3, height: 2 };
+  const [shifted] = offsetImage([layer], size, 4, -3);
+  assert.deepEqual([...shifted.data], [5, 3, 4, 2, 0, 1].flatMap(pixel));
+  assert.deepEqual({ ...shifted, data: layer.data }, layer);
+  const [restored] = offsetImage([shifted], size, -4, 3);
+  assert.deepEqual(restored.data, layer.data);
+  assert.deepEqual([...layer.data], source);
 });
 
 test("blank frames start transparent and can be reordered with undo", () => {

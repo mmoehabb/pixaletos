@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from "react";
 import { useAppStore } from "../../store";
-import { resizeCanvas, scaleImage } from "../../utils/transforms";
-import type { Command, Layer } from "../../types";
+import { offsetImage, resizeCanvas, scaleImage } from "../../utils/transforms";
+import type { Command, Keyframe, Layer } from "../../types";
 
-export type TransformMode = "canvas" | "scale" | "crop";
+export type TransformMode = "canvas" | "scale" | "crop" | "offset";
 
 function cloneLayers(layers: Layer[]): Layer[] {
   return layers.map((layer) => ({
@@ -12,7 +12,7 @@ function cloneLayers(layers: Layer[]): Layer[] {
   }));
 }
 
-function cloneKeyframes(keyframes: any[]): any[] {
+function cloneKeyframes(keyframes: Keyframe[]): Keyframe[] {
   return keyframes.map((kf) => ({
     ...kf,
     layers: cloneLayers(kf.layers),
@@ -31,16 +31,36 @@ export function TransformDialog({
   const [height, setHeight] = useState(store.dimensions.height);
   const [x, setX] = useState(0);
   const [y, setY] = useState(0);
-  const title =
-    mode === "canvas"
-      ? "Canvas Size"
-      : mode === "scale"
-        ? "Scale Image"
-        : "Crop Image";
+  const [horizontal, setHorizontal] = useState("0");
+  const [vertical, setVertical] = useState("0");
+  const offsetX = Number(horizontal);
+  const offsetY = Number(vertical);
+  const isOffset = mode === "offset";
+  const validOffset =
+    horizontal !== "" &&
+    vertical !== "" &&
+    Number.isSafeInteger(offsetX) &&
+    Number.isSafeInteger(offsetY);
+  const title = {
+    canvas: "Canvas Size",
+    scale: "Scale Image",
+    crop: "Crop Image",
+    offset: "Offset Image",
+  }[mode];
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (
+    if (isOffset) {
+      if (!validOffset) return;
+      const { dimensions } = useAppStore.getState();
+      if (
+        offsetX % dimensions.width === 0 &&
+        offsetY % dimensions.height === 0
+      ) {
+        onClose();
+        return;
+      }
+    } else if (
       !Number.isInteger(width) ||
       !Number.isInteger(height) ||
       width < 1 ||
@@ -67,8 +87,9 @@ export function TransformDialog({
     };
 
     const afterKeyframes = before.keyframes.map((kf) => {
-      const kfAfterLayers =
-        mode === "scale"
+      const kfAfterLayers = isOffset
+        ? offsetImage(kf.layers, before.dimensions, offsetX, offsetY)
+        : mode === "scale"
           ? scaleImage(kf.layers, before.dimensions, width, height)
           : resizeCanvas(
               kf.layers,
@@ -88,7 +109,7 @@ export function TransformDialog({
     const afterLayers = activeKf ? cloneLayers(activeKf.layers) : [];
 
     const after = {
-      dimensions: { width, height },
+      dimensions: isOffset ? before.dimensions : { width, height },
       layers: afterLayers,
       keyframes: afterKeyframes,
       activeLayerId: before.activeLayerId,
@@ -119,6 +140,12 @@ export function TransformDialog({
       role="dialog"
       aria-modal="true"
       aria-labelledby="transform-title"
+      onKeyDown={(event) => {
+        if (isOffset && event.key === "Escape") {
+          event.preventDefault();
+          onClose();
+        }
+      }}
     >
       <form
         onSubmit={submit}
@@ -128,34 +155,66 @@ export function TransformDialog({
           {title}
         </h2>
         <p className="mt-1 text-sm text-neutral-400">
-          {mode === "scale"
-            ? "Pixels are scaled with nearest-neighbor sampling."
-            : "Transparent pixels fill any newly exposed canvas area."}
+          {isOffset
+            ? "Pixels wrap around the edges. Positive values move right and down."
+            : mode === "scale"
+              ? "Pixels are scaled with nearest-neighbor sampling."
+              : "Transparent pixels fill any newly exposed canvas area."}
         </p>
         <div className="mt-4 grid grid-cols-2 gap-3">
-          <label className="text-sm text-neutral-300">
-            Width
-            <input
-              autoFocus
-              type="number"
-              min="1"
-              max="4096"
-              value={width}
-              onChange={(e) => setWidth(Number(e.target.value))}
-              className="mt-1 w-full rounded border border-neutral-700 bg-neutral-900 px-2 py-1.5 text-white"
-            />
-          </label>
-          <label className="text-sm text-neutral-300">
-            Height
-            <input
-              type="number"
-              min="1"
-              max="4096"
-              value={height}
-              onChange={(e) => setHeight(Number(e.target.value))}
-              className="mt-1 w-full rounded border border-neutral-700 bg-neutral-900 px-2 py-1.5 text-white"
-            />
-          </label>
+          {isOffset ? (
+            <>
+              <label className="text-sm text-neutral-300">
+                Horizontal (px)
+                <input
+                  autoFocus
+                  type="number"
+                  step="1"
+                  required
+                  value={horizontal}
+                  onChange={(event) => setHorizontal(event.target.value)}
+                  className="mt-1 w-full rounded border border-neutral-700 bg-neutral-900 px-2 py-1.5 text-white"
+                />
+              </label>
+              <label className="text-sm text-neutral-300">
+                Vertical (px)
+                <input
+                  type="number"
+                  step="1"
+                  required
+                  value={vertical}
+                  onChange={(event) => setVertical(event.target.value)}
+                  className="mt-1 w-full rounded border border-neutral-700 bg-neutral-900 px-2 py-1.5 text-white"
+                />
+              </label>
+            </>
+          ) : (
+            <>
+              <label className="text-sm text-neutral-300">
+                Width
+                <input
+                  autoFocus
+                  type="number"
+                  min="1"
+                  max="4096"
+                  value={width}
+                  onChange={(e) => setWidth(Number(e.target.value))}
+                  className="mt-1 w-full rounded border border-neutral-700 bg-neutral-900 px-2 py-1.5 text-white"
+                />
+              </label>
+              <label className="text-sm text-neutral-300">
+                Height
+                <input
+                  type="number"
+                  min="1"
+                  max="4096"
+                  value={height}
+                  onChange={(e) => setHeight(Number(e.target.value))}
+                  className="mt-1 w-full rounded border border-neutral-700 bg-neutral-900 px-2 py-1.5 text-white"
+                />
+              </label>
+            </>
+          )}
           {mode === "crop" && (
             <>
               <label className="text-sm text-neutral-300">
@@ -182,6 +241,18 @@ export function TransformDialog({
           )}
         </div>
         <div className="mt-5 flex justify-end gap-2">
+          {isOffset && (
+            <button
+              type="button"
+              onClick={() => {
+                setHorizontal(String(Math.floor(store.dimensions.width / 2)));
+                setVertical(String(Math.floor(store.dimensions.height / 2)));
+              }}
+              className="mr-auto rounded px-3 py-1.5 text-sm text-neutral-300 hover:bg-white/10"
+            >
+              Half Tile
+            </button>
+          )}
           <button
             type="button"
             onClick={onClose}
@@ -191,7 +262,8 @@ export function TransformDialog({
           </button>
           <button
             type="submit"
-            className="rounded bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-500"
+            disabled={isOffset && !validOffset}
+            className="rounded bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-40"
           >
             Apply
           </button>

@@ -56,6 +56,27 @@ export function resizeCanvas(
   });
 }
 
+export function offsetImage(
+  layers: Layer[],
+  { width, height }: Dimensions,
+  offsetX: number,
+  offsetY: number,
+) {
+  const shiftX = ((offsetX % width) + width) % width;
+  const shiftY = ((offsetY % height) + height) % height;
+  return mapLayers(layers, (source) => {
+    const target = createData(width, height);
+    for (let y = 0; y < height; y++) {
+      const sourceRow = y * width * 4;
+      const targetRow = ((y + shiftY) % height) * width * 4;
+      const split = sourceRow + (width - shiftX) * 4;
+      target.set(source.subarray(sourceRow, split), targetRow + shiftX * 4);
+      target.set(source.subarray(split, sourceRow + width * 4), targetRow);
+    }
+    return target;
+  });
+}
+
 export function scaleImage(
   layers: Layer[],
   oldSize: Dimensions,
